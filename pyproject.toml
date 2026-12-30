@@ -1,0 +1,20 @@
+[project]
+name = "e-commerce"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "rihanxo00ri-bot", email = "rihan.xo00ri@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]>=0.170.5",
+    "pydantic>=2.14.4",
+]
+
+[project.scripts]
+e-commerce = "e_commerce:main"
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
