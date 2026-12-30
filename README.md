@@ -1,40 +1,56 @@
-# This is my Practice Project where i am Implementing what i learn and understand  by myslef.
+# E-Commerce API — FastAPI Practice Project
 
-# THIS IS THE LIST
+A hands-on E-commerce backend built with **FastAPI** and **Pydantic v2** to practice, implement, and master modern Python API development concepts.
 
-Fastapi fundamentals:
-Path operations 
-request/response models
-Dependency injection
-Middleware
-API lifecycle
+---
 
+## Learning Roadmap & Features
 
-Pydentic v2
-Model validation
-field/model validators
-Serialization
-Computed Field
-Strict input handling such as [extrs=forbid]
-  
-Async and streaming:
- Async endpoints
- Concurrency basis
- Server-Sent Events(SSE)
- StreamingResponse for incremental LLM output
+### 1. FastAPI Fundamentals
+- [ ] Path operations (`GET`, `POST`, `PUT`, `DELETE`)
+- [ ] Request and response models
+- [ ] Dependency injection
+- [ ] Middleware
+- [ ] API lifecycle management (`lifespan` events)
 
-Security:#this need to be practice
- JWT
- OAuth2
- Authorization
- Rate limiting
- Tenant isolation
- Safe handling of upload files
+### 2. Pydantic v2
+- [ ] Model validation
+- [ ] Field and model validators (`@field_validator`, `@model_validator`)
+- [ ] Serialization
+- [ ] Computed fields (`@computed_field`)
+- [ ] Strict input handling (`model_config = ConfigDict(extra="forbid")`)
 
-Production API design:
- Structured errors
- Consistent response schemas
- API versioning
- Timeouts 
- Logging and monitoring
- Retries and cancellation
+### 3. Async & Streaming
+- [ ] Async endpoints
+- [ ] Concurrency basics (`asyncio`)
+- [ ] Server-Sent Events (SSE)
+- [ ] `StreamingResponse` for incremental LLM output
+
+### 4. Security *(Planned / To Practice)*
+- [ ] JWT authentication
+- [ ] OAuth2 flows
+- [ ] Role-based authorization
+- [ ] Rate limiting
+- [ ] Tenant isolation
+- [ ] Safe file upload handling
+
+### 5. Production API Design
+- [ ] Structured error handling
+- [ ] Consistent response schemas
+- [ ] API versioning (e.g., `/api/v1/`)
+- [ ] Request timeouts
+- [ ] Logging and monitoring
+- [ ] Retries and request cancellation
+
+---
+
+## Tech Stack
+- **Framework:** FastAPI
+- **Validation:** Pydantic v2
+- **Package Manager:** `uv`
+
+## Getting Started
+
+1. **Install dependencies:**
+   ```bash
+   uv sync
