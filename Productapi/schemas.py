@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from pydantic import (BaseModel, ConfigDict, Field, model_validator,
 )
-
+from typing import List, Dict
 
 class BaseSchema(BaseModel):
     model_config = ConfigDict(
@@ -101,7 +101,7 @@ class ProductSellerResponse(ProductPublicResponse):
 
 
 class ProductListResponse(BaseModel):
-    items: list[ProductPublicResponse]
+    items: List[ProductPublicResponse]
     total: int
     skip: int
     limit: int

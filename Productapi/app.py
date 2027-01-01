@@ -1,79 +1,93 @@
-from fastapi import FastAPI,status, HTTPException
-from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from sqlalchemy.orm import Session
 
-from schemas import (ProductCreate,ProductListResponse,ProductPublicResponse,ProductSellerResponse,UpdateProduct)
+from auth.auth import get_current_user, require_roles
+from auth.router import router as auth_router
+from auth.user import User
+from db import model
+from db.database import engine, get_db
+from Productapi.schemas import (
+    ProductCreate,
+    ProductListResponse,
+    ProductPublicResponse,
+    ProductSellerResponse,
+    UpdateProduct,
+)
 
 
-db:list[dict] =[]
-app = FastAPI(title='Product API')
+
+model.Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Product API")
+app.include_router(auth_router)
+
+# Every route on this router requires a valid JWT (customer, seller, or admin)
+products_router = APIRouter(
+    prefix="/products",
+    tags=["products"],
+    dependencies=[Depends(get_current_user)],
+)
+SellerOrAdmin = Depends(require_roles("seller", "admin"))
 
 
-# Post api
-@app.post('/products',
-          response_model=ProductSellerResponse,
-          status_code=status.HTTP_201_CREATED,
-          )
-async def createproduct(
-    product:ProductCreate
+@products_router.post("", response_model=ProductSellerResponse, status_code=status.HTTP_201_CREATED)
+def create_product(
+    product: ProductCreate,
+    db: Session = Depends(get_db),
+    current_user: User = SellerOrAdmin,
 ):
-    new_product =product.model_dump()
-    new_product['id']=len(db)+1
-    new_product['created_at']=datetime.now(timezone.utc)
-    db.append(new_product)
-
+    new_product = model.Product(**product.model_dump())
+    db.add(new_product)
+    db.commit()
+    db.refresh(new_product)
     return new_product
 
-# get api 
-@app.get("/products/{product_id}", response_model=ProductPublicResponse,status_code=status.HTTP_200_OK)
-async def get_product(product_id:int):
-    for item in db:
-        if item['id']==product_id:
-            return item
-    raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Product not Found'
-        )
+
+@products_router.get("/{product_id}", response_model=ProductPublicResponse)
+def get_product(product_id: int, db: Session = Depends(get_db)):
+    product = db.query(model.Product).filter(model.Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not Found")
+    return product
 
 
-@app.get(
-    "/products/",
-    response_model=ProductListResponse,
-    status_code=status.HTTP_200_OK,
-)
-async def list_products(skip: int = 0, limit: int = 10):
-    active_items = [item for item in db if item.get("is_active", True)]
-    return ProductListResponse(
-        items=active_items[skip : skip + limit],
-        total=len(active_items),
-        skip=skip,
-        limit=limit,
-    )
+@products_router.get("/", response_model=ProductListResponse)
+def list_products(skip: int = 0, limit: int = 10, db: Session = Depends(get_db)):
+    query = db.query(model.Product).filter(model.Product.is_active.is_(True))
+    total = query.count()
+    items = query.offset(skip).limit(limit).all()
+    return ProductListResponse(items=items, total=total, skip=skip, limit=limit)  # type: ignore[call-arg]
 
 
-# patch api
-@app.patch('/products/{product_id}', response_model=ProductSellerResponse, status_code=status.HTTP_200_OK)
-async def update_product(product_id:int, updates:UpdateProduct):
-    for item in db:
-        if item['id']==product_id:
-            patch_data=updates.model_dump(exclude_unset=True)
-            item.update(patch_data)
-            return item
+@products_router.patch("/{product_id}", response_model=ProductSellerResponse)
+def update_product(
+    product_id: int,
+    updates: UpdateProduct,
+    db: Session = Depends(get_db),
+    current_user: User = SellerOrAdmin,
+):
+    product = db.query(model.Product).filter(model.Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not Found")
+    for key, value in updates.model_dump(exclude_unset=True).items():
+        setattr(product, key, value)
+    db.commit()
+    db.refresh(product)
+    return product
 
-    raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Product not Found'
-        )
 
-#delete api
-@app.delete("/products/{product_id}",
-            status_code=status.HTTP_204_NO_CONTENT,)
-async def delete_product(product_id:int):
-    for index , item in enumerate(db): 
-        if item['id']==product_id:
-            db.pop(index) 
-            return None
+@products_router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = SellerOrAdmin,
+):
+    product = db.query(model.Product).filter(model.Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not Found")
+    db.delete(product)
+    db.commit()
+    return None
 
-    raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Product not Found'
-        )      
+
+app.include_router(products_router)
