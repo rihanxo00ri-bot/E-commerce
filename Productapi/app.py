@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, status, Request
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from auth.auth import get_current_user, require_roles
@@ -13,13 +16,53 @@ from Productapi.schemas import (
     ProductSellerResponse,
     UpdateProduct,
 )
+import time
+import logging
+import uuid
+
+CYAN = "\033[36m"
+RESET = "\033[0m"
+GREEN = "\033[32m"
+YELLOW = "\033[33m"
+logger = logging.getLogger("product_api.lifespan")
+logger.setLevel(logging.INFO)
+
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s:     [%(name)s] %(message)s"))
+    logger.addHandler(_handler)
+logger.propagate = False
 
 
 
-model.Base.metadata.create_all(bind=engine)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info(f"{CYAN}Product API starting: verifying database connectivity")
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    model.Base.metadata.create_all(bind=engine)
+    logger.info(f"{YELLOW}Product API ready: database reachable and tables checked")
 
-app = FastAPI(title="Product API")
+    try:
+        yield
+    finally:
+        logger.info("Product API stopping: disposing database engine")
+        engine.dispose()
+        logger.info("Product API stopped: database pool closed")
+
+app = FastAPI(title="Product API", lifespan=lifespan)
 app.include_router(auth_router)
+
+SLOW_THRESHOLD_MS = 500.0
+@app.middleware("http")
+async def timing_middleware(request:Request,call_next):
+    start_time=time.perf_counter()
+    response=await call_next(request)
+    process_time =time.perf_counter() -start_time
+
+    response.headers['X-Process-Time']=str(process_time)
+
+    return response
 
 # Every route on this router requires a valid JWT (customer, seller, or admin)
 products_router = APIRouter(
